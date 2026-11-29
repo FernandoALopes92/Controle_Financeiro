@@ -55,6 +55,7 @@ Sistema desenvolvido em Python + Flask + PostgreSQL para controle financeiro fam
 - [x] Limite de tentativas de login
 - [x] Logout por POST, cookies `HttpOnly`/`SameSite`, `SECRET_KEY` obrigatória
 - [x] Validação de upload de logos e de valores monetários
+- [x] Verificação antes do commit (bloqueia `.env`, backups de banco, dados e senhas reais)
 - [ ] HTTPS + `SESSION_COOKIE_SECURE=1` e `ProxyFix` (quando publicar)
 - [ ] Content-Security-Policy (exige remover scripts/estilos inline)
 

@@ -19,6 +19,7 @@ python tools/NOME_DO_SCRIPT.py
 | `criar_banco.py`            | Cria as tabelas pelo SQLAlchemy (`db.create_all()`). Para um banco novo; o dia a dia usa migrations. | Sim          |
 | `importar_excel.py`         | Importa compras de cartão coladas da planilha (veja o cabeçalho do arquivo).                       | Sim             |
 | `limpar_banco.py`           | **Apaga todas as movimentações de cartão e todas as faturas.** Pede confirmação digitando `APAGAR`. | Sim (destrutivo) |
+| `verificar_commit.py`       | Bloqueia commit com `.env`, `.sql`/`.dump`/`.db`, dados colados no importador ou senhas reais. Roda sozinho pelo hook (veja abaixo) e no CI. | Não |
 | `gerar_parcelas_futuras.py` | **OBSOLETO — não use.** Quebrou na refatoração para services e tem dados fixos de jul/2026.        | —               |
 
 ## Cuidados
@@ -26,3 +27,20 @@ python tools/NOME_DO_SCRIPT.py
 - `importar_excel.py` guarda as linhas coladas **dentro do próprio arquivo**: depois de importar, apague
   as linhas (senão rodar de novo duplica tudo) e **não faça commit de dados financeiros reais**.
 - `gerar_parcelas_futuras.py` pode ser apagado do repositório sem prejuízo.
+
+## Verificação automática antes do commit
+
+O hook `.githooks/pre-commit` roda o `verificar_commit.py` a cada `git commit` e **recusa o commit**
+se ele incluir `.env`, backups de banco (`.sql`, `.dump`, `.bak`, `.db`), dados colados no
+`importar_excel.py` ou uma senha/`SECRET_KEY` de verdade. O modelo `.env.example` é permitido.
+
+Ligue uma vez por clone do repositório:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+Se a verificação bloquear, ela mostra o arquivo e o motivo (nunca o valor do segredo). Para resolver:
+`git restore --staged <arquivo>`, ou limpe o conteúdo e repita o commit. Em caso de falso positivo,
+`git commit --no-verify` pula a verificação uma vez. O GitHub Actions roda a mesma checagem em todos os
+arquivos do repositório (`python tools/verificar_commit.py --tudo`), como segunda barreira.

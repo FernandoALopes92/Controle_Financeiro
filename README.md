@@ -167,7 +167,17 @@ flask --app run db upgrade
 python run.py
 ```
 
-## 7. Rodar os testes
+## 7. Ativar a proteção contra commits perigosos (uma vez por clone)
+
+```bash
+git config core.hooksPath .githooks
+```
+
+A partir daí, todo `git commit` é verificado e **bloqueado** se incluir `.env`, backup de banco
+(`.sql`, `.dump`, `.db`), dados colados no `tools/importar_excel.py` ou senhas reais.
+Detalhes em `tools/README.md`.
+
+## 8. Rodar os testes
 
 ```bash
 pytest                                      # todos os testes

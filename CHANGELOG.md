@@ -27,6 +27,9 @@ testes automatizados, regras novas de fatura de cartão e um pacote de seguranç
 - Transferências abrem com a data de hoje; alertas de transferência (mesma conta, valor, saldo).
 - Scripts em `tools/`: `conferir_saldos.py` (somente leitura), `corrigir_grupos.py`, `checar_templates.py`.
 - `requirements-dev.txt`, `.env.example` e documentação das ferramentas.
+- **Verificação antes do commit** (`tools/verificar_commit.py` + hook em `.githooks/`): bloqueia `.env`,
+  backups de banco, dados colados no `importar_excel.py` e senhas/`SECRET_KEY` reais. O GitHub Actions
+  roda a mesma checagem em todo o repositório.
 
 ### Alterado
 
@@ -68,7 +71,7 @@ testes automatizados, regras novas de fatura de cartão e um pacote de seguranç
 
 ### Testes
 
-- De dezenas para **205 testes**; cobertura de ~54% para ~70%.
+- De dezenas para **247 testes**; cobertura de ~54% para ~70%.
 - Novos testes de rota (isolamento entre famílias, reativação, monitor, pesquisa) e de segurança.
 - A suíte roda sem `.env` (chave de teste no `conftest.py`), como no GitHub Actions.
 
