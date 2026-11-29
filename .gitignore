@@ -3,8 +3,17 @@
 venv/
 env/
 
-# Variáveis de ambiente
+# Variáveis de ambiente (segredos!). O modelo .env.example É versionado.
 .env
+.env.*
+!.env.example
+
+# Dumps e backups de banco (têm dados financeiros reais)
+*.sql
+*.dump
+*.bak
+*.sqlite3
+*.db
 
 # Python
 __pycache__/

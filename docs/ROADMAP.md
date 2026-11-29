@@ -22,12 +22,16 @@ Sistema desenvolvido em Python + Flask + PostgreSQL para controle financeiro fam
 - [x] Blueprints
 - [x] PostgreSQL
 - [x] Flask-Migrate
+- [x] Camada de services (regras de negócio fora das rotas)
+- [x] Testes automatizados + CI no GitHub Actions
+- [ ] Mais testes de rota (relatórios, movimentações, meios de pagamento)
+- [ ] Mover as consultas pesadas de `movimentacoes.py` e `dashboard.py` para services
 
 ---
 
 ## UI
 
-- [ ] Novo Design System
+- [x] Novo Design System
 - [ ] Padronização dos Cards
 - [ ] Nova Tipografia
 - [ ] Tabelas Modernizadas
@@ -41,6 +45,29 @@ Sistema desenvolvido em Python + Flask + PostgreSQL para controle financeiro fam
 - [ ] Loading elegante
 - [ ] Skeleton
 - [ ] Toasts padronizados
+
+---
+
+## Segurança
+
+- [x] Isolamento por família nas consultas (com testes)
+- [x] CSRF em todos os formulários
+- [x] Limite de tentativas de login
+- [x] Logout por POST, cookies `HttpOnly`/`SameSite`, `SECRET_KEY` obrigatória
+- [x] Validação de upload de logos e de valores monetários
+- [ ] HTTPS + `SESSION_COOKIE_SECURE=1` e `ProxyFix` (quando publicar)
+- [ ] Content-Security-Policy (exige remover scripts/estilos inline)
+
+---
+
+## Pendências do dia a dia
+
+- [ ] Fatura fechada/paga: lançar a compra automaticamente na próxima fatura
+- [ ] Ferramenta para adicionar lançamentos em lote
+- [ ] Mais efeitos/animações no dashboard
+- [ ] Padronizar os modais restantes (pagar fatura, excluir)
+- [ ] Limpeza do CSS (regras duplicadas, `!important`)
+- [ ] Revisar a responsividade (mov_contas e dashboard)
 
 ---
 
