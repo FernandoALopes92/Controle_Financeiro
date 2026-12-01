@@ -2,9 +2,12 @@ from flask import Blueprint, render_template, request, flash, redirect, url_for
 from flask_login import login_required, current_user
 from sqlalchemy import func, extract, not_, or_
 from datetime import datetime
+from app.utils.valores import converter_valor_para_decimal
 from app.models import db, Movimentacao, Categoria, MovimentacaoCartao, Fatura, OrcamentoMensal, MeioPagamento
 
 relatorios_bp = Blueprint('relatorios', __name__)
+
+meses_nomes_curtos = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']
 
 @relatorios_bp.route('/relatorios', methods=['GET', 'POST'])
 @login_required
@@ -24,26 +27,31 @@ def relatorios():
     # 1. SALVAR METAS NO BANCO (Se clicou em Atualizar Painel)
     # =======================================================
     if request.method == "POST":
+        # Primeiro valida TODAS as metas; se alguma estiver errada, nada é salvo.
+        # (Antes, "abc" dava erro 500 e valores como "nan" ou 1000 chegavam ao banco.)
+        metas_validas = {}
         for m in range(1, 13):
-            meta_input = request.form.get(f"meta_{m}")
-            if meta_input:
-                orcamento = OrcamentoMensal.query.filter_by(
-                    familia_id=current_user.familia_id, mes=m, ano=ano_filtro
-                ).first()
-                
-                if not orcamento:
-                    orcamento = OrcamentoMensal(familia_id=current_user.familia_id, mes=m, ano=ano_filtro)
-                    db.session.add(orcamento)
-                
-                orcamento.meta_poupanca_percentual = float(meta_input)
-        
+            meta_input = (request.form.get(f"meta_{m}") or "").strip()
+            if not meta_input:
+                continue
+            meta = converter_valor_para_decimal(meta_input)  # aceita "35,5" e "35.5"; recusa nan/inf
+            if meta is None or not (0 <= meta <= 100):
+                flash(f"Meta do mês {meses_nomes_curtos[m - 1]} inválida: use um percentual entre 0 e 100.", "danger")
+                return redirect(url_for('relatorios.relatorios', ano=ano_filtro))
+            metas_validas[m] = meta
+
+        for m, meta in metas_validas.items():
+            orcamento = OrcamentoMensal.query.filter_by(
+                familia_id=current_user.familia_id, mes=m, ano=ano_filtro
+            ).first()
+            if not orcamento:
+                orcamento = OrcamentoMensal(familia_id=current_user.familia_id, mes=m, ano=ano_filtro)
+                db.session.add(orcamento)
+            orcamento.meta_poupanca_percentual = meta
         db.session.commit()
         flash("Painel e metas atualizados com sucesso!", "success")
         return redirect(url_for('relatorios.relatorios', ano=ano_filtro))
 
-    # =======================================================
-    # 2. LER METAS DO BANCO PARA O RELATÓRIO
-    # =======================================================
     orcamentos_do_ano = OrcamentoMensal.query.filter_by(
         familia_id=current_user.familia_id, ano=ano_filtro
     ).all()

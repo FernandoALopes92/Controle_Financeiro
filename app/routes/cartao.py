@@ -205,17 +205,33 @@ def nova_movimentacao_cartao():
         if valor is None:
             msg = f"O valor '{request.form.get('valor', '')}' não é válido. Use 100.00 ou 100,00."
             return _resposta_cartao(is_ajax, sucesso=False, msg=msg, tipo="danger", status=400)
+        if valor <= 0:
+            # O sinal vem do marcador "Estorno / Crédito", nunca de um valor negativo digitado.
+            msg = "O valor deve ser maior que zero (para um estorno, marque a opção Estorno / Crédito)."
+            return _resposta_cartao(is_ajax, sucesso=False, msg=msg, tipo="danger", status=400)
+
+        # Data/ids inválidos são erro de DIGITAÇÃO (400), não erro do servidor (500).
+        try:
+            descricao = request.form["descricao"]
+            data_compra = datetime.strptime(request.form["data"], "%Y-%m-%d")
+            cartao_id = int(request.form["meio_pagamento_id"])
+            categoria_id = int(request.form["categoria_id"])
+            numero_parcelas = int(request.form.get("numero_parcelas") or 1)
+        except (ValueError, KeyError):
+            msg = "Dados inválidos. Confira descrição, data, cartão e categoria."
+            return _resposta_cartao(is_ajax, sucesso=False, msg=msg, tipo="danger", status=400)
+
         try:
             dados = NovaMovimentacaoInput(
-                descricao=request.form["descricao"],
+                descricao=descricao,
                 valor=valor,
-                data_compra=datetime.strptime(request.form["data"], "%Y-%m-%d"),
-                cartao_id=int(request.form["meio_pagamento_id"]),
-                categoria_id=int(request.form["categoria_id"]),
+                data_compra=data_compra,
+                cartao_id=cartao_id,
+                categoria_id=categoria_id,
                 fatura_mes_ano=request.form.get("fatura_mes_ano", ""),
                 tipo_pagamento=request.form.get("tipo_pagamento", ""),
                 tipo_valor=request.form.get("tipo_valor"),
-                numero_parcelas=int(request.form.get("numero_parcelas") or 1),
+                numero_parcelas=numero_parcelas,
                 replicar=request.form.get("replicar", "nao"),
                 is_estorno=request.form.get("is_estorno") == "true",
             )
@@ -269,12 +285,19 @@ def editar_movimentacao_cartao(id):
             if valor_novo is None:
                 raise cartao_service.ValorInvalidoError(request.form.get("valor", ""))
 
+            try:
+                descricao_nova = request.form["descricao"]
+                data_nova = datetime.strptime(request.form["data"], "%Y-%m-%d")
+                cartao_novo = int(request.form["meio_pagamento_id"])
+                categoria_nova = int(request.form["categoria_id"])
+            except (ValueError, KeyError):
+                raise cartao_service.CartaoServiceError("Dados inválidos. Confira descrição, data, cartão e categoria.")
             dados = EditarMovimentacaoInput(
-                descricao=request.form["descricao"],
+                descricao=descricao_nova,
                 valor=valor_novo,
-                data_compra=datetime.strptime(request.form["data"], "%Y-%m-%d"),
-                cartao_id=int(request.form["meio_pagamento_id"]),
-                categoria_id=int(request.form["categoria_id"]),
+                data_compra=data_nova,
+                cartao_id=cartao_novo,
+                categoria_id=categoria_nova,
                 fatura_mes_ano=request.form.get("fatura_mes_ano", ""),
                 is_estorno=request.form.get("is_estorno") == "true",
                 alterar_proximas=request.form.get("alterar_proximas") == "true",
@@ -349,9 +372,10 @@ def deletar_movimentacao_cartao(id):
         flash(erro_msg, "warning")
         return redirect(url_for("cartao.listar_movimentacoes_cartao", ano=ano_filtro, mes=mes_filtro))
 
-    except Exception as e:
+    except Exception:
         db.session.rollback()
-        erro_msg = f"Falha ao excluir a movimentação: {str(e)}"
+        current_app.logger.exception("Falha ao excluir movimentação de cartão %s", id)
+        erro_msg = "Falha ao excluir a movimentação. Tente novamente."
         
         if is_ajax:
             return jsonify({"sucesso": False, "erro": erro_msg}), 400

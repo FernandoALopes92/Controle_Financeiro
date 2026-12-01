@@ -1,49 +1,76 @@
-from flask import Blueprint, render_template, request, redirect, url_for, flash
+import os
+from datetime import date, datetime
+from decimal import Decimal
+
+from flask import Blueprint, current_app, render_template, request, redirect, url_for, flash
 from app.models import db, Conta
 from flask_login import login_required, current_user
 from app.utils.db_utils import get_contas
 from app.utils.upload_utils import salvar_logo, LogoInvalidoError
+from app.utils.valores import converter_valor_para_decimal
 from app.services import conta_service
-from datetime import datetime
 
 contas_bp = Blueprint("contas", __name__, url_prefix="/contas")
 
-UPLOAD_PATH = "app/static/logos/contas"
+
+def _pasta_logos() -> str:
+    """Pasta das logos das contas. Caminho absoluto (a partir da pasta do app), para
+    funcionar mesmo se o servidor for iniciado de outro diretório. Os testes trocam
+    a pasta pela chave UPLOAD_LOGOS_CONTAS."""
+    return current_app.config.get("UPLOAD_LOGOS_CONTAS") or os.path.join(
+        current_app.root_path, "static", "logos", "contas"
+    )
+
+
+def _ler_saldo(texto):
+    """Saldo inicial digitado ("1.234,56", "-50", vazio = 0). None se for inválido."""
+    texto = (texto or "").strip()
+    if not texto:
+        return Decimal("0")
+    return converter_valor_para_decimal(texto)  # recusa nan/inf, 3+ casas e valores absurdos
+
+
+def _ler_data(texto):
+    """(data, erro). Texto vazio devolve (None, None): quem chama decide o padrão."""
+    texto = (texto or "").strip()
+    if not texto:
+        return None, None
+    try:
+        return datetime.strptime(texto, "%Y-%m-%d").date(), None
+    except ValueError:
+        return None, "Data inválida."
 
 @contas_bp.route("/", methods=["GET", "POST"])
 @login_required
 def listar():
     if request.method == "POST":
-        nome = request.form.get("nome")
-        data = request.form.get("data")
-        saldo_inicial = request.form.get("saldo_inicial")
-        tipo = request.form.get("tipo")
+        nome = (request.form.get("nome") or "").strip()
+        tipo = (request.form.get("tipo") or "").strip()
         logo_file = request.files.get("logo")
 
-        # Converte a string do HTML para uma Data do Python
-        data_formatada = None
-        if data:
-            data_formatada = datetime.strptime(data, '%Y-%m-%d').date()
-
-        # Validação robusta
         if not nome or not tipo:
             flash("Nome e tipo da conta são obrigatórios.", "danger")
             return redirect(url_for("contas.listar"))
 
-        try:
-            saldo = float(saldo_inicial or 0)
-        except ValueError:
-            flash("Saldo inicial inválido.", "danger")
+        data_formatada, erro_data = _ler_data(request.form.get("data"))
+        if erro_data:
+            flash(erro_data, "danger")
+            return redirect(url_for("contas.listar"))
+
+        saldo = _ler_saldo(request.form.get("saldo_inicial"))
+        if saldo is None:
+            flash("Saldo inicial inválido. Use um número com ponto ou vírgula (ex.: 1.234,56).", "danger")
             return redirect(url_for("contas.listar"))
 
         try:
-            logo_filename = salvar_logo(logo_file, UPLOAD_PATH)
+            logo_filename = salvar_logo(logo_file, _pasta_logos())
         except LogoInvalidoError as e:
             flash(str(e), "danger")
             return redirect(url_for("contas.listar"))
 
         nova_conta = Conta(
-            nome=nome, data=data_formatada, saldo_inicial=saldo, saldo_atual=saldo,
+            nome=nome, data=data_formatada or date.today(),  # a coluna data é obrigatória
+            saldo_inicial=saldo, saldo_atual=saldo,
             tipo=tipo, usuario_id=current_user.id, familia_id=current_user.familia_id,
             logo=logo_filename
         )
@@ -63,31 +90,33 @@ def editar_conta(id):
         id=id, familia_id=current_user.familia_id
     ).first_or_404()
 
-    nome = request.form.get("nome")
-    data_str = request.form.get("data")
-    saldo_inicial_str = request.form.get("saldo_inicial")
-    tipo = request.form.get("tipo")
+    nome = (request.form.get("nome") or "").strip()
+    tipo = (request.form.get("tipo") or "").strip()
 
-    try:
-        novo_saldo_inicial = float(saldo_inicial_str or 0)
-    except ValueError:
-        flash("Saldo inválido.", "danger")
+    if not nome or not tipo:
+        flash("Nome e tipo da conta são obrigatórios.", "danger")
         return redirect(url_for("contas.listar"))
 
-    data_formatada = None
-    if data_str:
-        data_formatada = datetime.strptime(data_str, '%Y-%m-%d').date()
+    novo_saldo_inicial = _ler_saldo(request.form.get("saldo_inicial"))
+    if novo_saldo_inicial is None:
+        flash("Saldo inválido. Use um número com ponto ou vírgula (ex.: 1.234,56).", "danger")
+        return redirect(url_for("contas.listar"))
+
+    data_formatada, erro_data = _ler_data(request.form.get("data"))
+    if erro_data:
+        flash(erro_data, "danger")
+        return redirect(url_for("contas.listar"))
 
     try:
-        logo_filename = salvar_logo(request.files.get('logo'), UPLOAD_PATH)
+        logo_filename = salvar_logo(request.files.get('logo'), _pasta_logos())
     except LogoInvalidoError as e:
         flash(str(e), "danger")
         return redirect(url_for("contas.listar"))
 
     dados = conta_service.EditarContaInput(
         nome=nome,
-        data=data_formatada,
-        saldo_inicial=novo_saldo_inicial,
+        data=data_formatada or conta.data,  # data em branco: mantém a atual
+        saldo_inicial=float(novo_saldo_inicial),
         tipo=tipo,
         logo_filename=logo_filename,
     )

@@ -1,11 +1,11 @@
-from decimal import Decimal, InvalidOperation
 from datetime import datetime
 
-from flask import Blueprint, flash, redirect, request, jsonify, url_for
+from flask import Blueprint, current_app, flash, redirect, request, jsonify, url_for
 from flask_login import current_user, login_required
 
 from app.models import MeioPagamento, Fatura
 from app.services import cartao_service, fatura_service
+from app.utils.valores import converter_valor_para_decimal
 
 fatura_bp = Blueprint('faturas', __name__, url_prefix='/faturas')
 
@@ -70,6 +70,8 @@ def reabrir_fatura(fatura_id):
         flash(mensagem, "success")
     except fatura_service.FaturaJaAbertaError as e:
         flash(str(e), "info")
+    except fatura_service.FaturaServiceError as e:
+        flash(str(e), "warning")
     return redirect(request.referrer or url_for('cartao.listar_movimentacoes_cartao'))
 
 
@@ -79,20 +81,27 @@ def pagar_fatura(fatura_id):
     fatura = _buscar_fatura_ou_404(fatura_id)
 
     conta_id = request.form.get('conta_id')
-    valor_str = request.form.get('valor', '0').replace(',', '.')
+    valor_str = request.form.get('valor')
     data_pagamento_str = request.form.get('data_pagamento')
 
     if not conta_id or not valor_str or not data_pagamento_str:
         flash("Todos os campos são obrigatórios.", "danger")
         return redirect(request.referrer or url_for("cartao.listar_movimentacoes_cartao"))
 
+    # Mesmo conversor de todo o app: aceita "150.5", "150,50" e "1.234,56" e recusa
+    # NaN/Infinity, mais de 2 casas decimais e valores absurdos.
+    valor = converter_valor_para_decimal(valor_str)
+    if valor is None or valor <= 0:
+        flash("Valor inválido. Informe um valor maior que zero (ex.: 150,00).", "danger")
+        return redirect(request.referrer or url_for("cartao.listar_movimentacoes_cartao"))
+
     try:
         dados = fatura_service.PagamentoFaturaInput(
             conta_id=int(conta_id),
-            valor=Decimal(valor_str),
+            valor=valor,
             data_pagamento=datetime.strptime(data_pagamento_str, "%Y-%m-%d").date(),
         )
-    except (ValueError, InvalidOperation):
+    except ValueError:
         flash("Dados inválidos. Verifique os campos e tente novamente.", "danger")
         return redirect(request.referrer or url_for("cartao.listar_movimentacoes_cartao"))
 
@@ -107,8 +116,9 @@ def pagar_fatura(fatura_id):
         flash(str(e), "info")
     except fatura_service.FaturaServiceError as e:
         flash(str(e), "danger")
-    except Exception as e:
-        flash(f"Erro ao pagar fatura: {str(e)}", "danger")
+    except Exception:
+        current_app.logger.exception("Erro ao pagar fatura %s", fatura_id)
+        flash("Erro inesperado ao pagar a fatura. Nada foi alterado; tente novamente.", "danger")
 
     return redirect(request.referrer or url_for("cartao.listar_movimentacoes_cartao"))
 
@@ -124,8 +134,9 @@ def estornar_pagamento(fatura_id):
         flash(mensagem, "success")
     except fatura_service.SemPagamentoParaEstornarError as e:
         flash(str(e), "warning")
-    except Exception as e:
-        flash(f"Erro ao estornar pagamento: {str(e)}", "danger")
+    except Exception:
+        current_app.logger.exception("Erro ao estornar pagamento da fatura %s", fatura_id)
+        flash("Erro inesperado ao estornar o pagamento. Tente novamente.", "danger")
 
     return redirect(request.referrer or url_for("cartao.listar_movimentacoes_cartao"))
 

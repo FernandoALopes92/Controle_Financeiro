@@ -483,6 +483,15 @@ document.addEventListener('DOMContentLoaded', function () {
 
   if (typeof aplicarMascaraValor === 'function') {
     aplicarMascaraValor('valor');
+
+    // Campos de valor dos modais "Pagar fatura": máscara + atualização do saldo/botão a cada digitação.
+    document.querySelectorAll('input[data-mascara-moeda]').forEach((campo) => {
+      const mascara = aplicarMascaraValor(campo.id);
+
+      if (mascara) {
+        mascara.on('accept', () => atualizarSaldoConta(campo.dataset.faturaId));
+      }
+    });
   } else {
     console.warn('Atenção: mascara.js não foi carregado corretamente.');
   }
@@ -1132,7 +1141,8 @@ function atualizarSaldoConta(faturaId) {
 
   const saldoConta = parseFloat(selectedOption?.getAttribute('data-saldo')) || 0;
 
-  const valorPagamento = parseFloat(valorInput.value) || 0;
+  // O campo tem máscara brasileira ("1.234,56"): parseFloat leria "1,234".
+  const valorPagamento = lerValorBR(valorInput.value);
 
   if (campoSaldo) {
     campoSaldo.textContent =

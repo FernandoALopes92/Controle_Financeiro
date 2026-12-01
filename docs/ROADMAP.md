@@ -24,7 +24,7 @@ Sistema desenvolvido em Python + Flask + PostgreSQL para controle financeiro fam
 - [x] Flask-Migrate
 - [x] Camada de services (regras de negócio fora das rotas)
 - [x] Testes automatizados + CI no GitHub Actions
-- [ ] Mais testes de rota (relatórios, movimentações, meios de pagamento)
+- [x] Testes de rota (cobertura de ~95%; toda rota exige login; isolamento entre famílias)
 - [ ] Mover as consultas pesadas de `movimentacoes.py` e `dashboard.py` para services
 
 ---
@@ -69,6 +69,27 @@ Sistema desenvolvido em Python + Flask + PostgreSQL para controle financeiro fam
 - [ ] Padronizar os modais restantes (pagar fatura, excluir)
 - [ ] Limpeza do CSS (regras duplicadas, `!important`)
 - [ ] Revisar a responsividade (mov_contas e dashboard)
+
+---
+
+## Ideias para avaliar
+
+- [ ] **Confirmar/ajustar as datas de uma fatura** (ícone ou lápis no card da fatura → modal com
+  fechamento e vencimento e botão "Confirmar", com um "datas confirmadas" depois).
+  - Etapa 1: só o **vencimento** (afeta a exibição, a ordenação e a tag "Com atraso"; nenhuma compra muda de fatura).
+  - Etapa 2: o **fechamento**, só em faturas abertas. É a parte delicada: ele decide em qual fatura cada compra
+    cai, então exige reatribuir compras entre faturas respeitando fatura fechada/paga e parcelas já projetadas.
+  - As faturas já guardam as duas datas; no máximo uma coluna `datas_confirmadas`.
+  - Antes de decidir: anotar os casos em que a data do app difere da do banco (cartão, mês, data real).
+    Se for sempre o mesmo cartão, avaliar uma opção por cartão ("fecha N dias antes do vencimento").
+- [ ] Definir a regra para pagamento **maior que o saldo** da fatura (hoje debita da conta o valor inteiro digitado).
+- [ ] Fatura fechada/paga: lançar a compra automaticamente na próxima fatura.
+
+---
+
+## Manutenção
+
+- [ ] Trocar `Query.get()`/`get_or_404()` pelo padrão novo do SQLAlchemy 2.0 (hoje geram avisos nos testes).
 
 ---
 

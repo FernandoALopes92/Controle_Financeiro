@@ -60,16 +60,11 @@ def criar():
 
         return redirect(url_for('movimentacoes.lista'))
 
-    # GET
-    categorias = get_categorias()
-    meios_pagamento = get_meios_pagamento()
-    contas = get_contas()
-    return render_template(
-        'form_movimentacao.html',
-        categorias=categorias,
-        meios_pagamento=meios_pagamento,
-        contas=contas
-    )
+    # GET: não existe mais uma página própria de "nova movimentação" (o template
+    # form_movimentacao.html foi removido no redesign; o cadastro é feito pelo
+    # supermodal). Esta rota só recebe POSTs dos formulários, então um GET
+    # (link antigo, favorito do navegador) volta para a lista em vez de dar erro 500.
+    return redirect(url_for('movimentacoes.lista'))
 
 @movimentacoes_bp.route('/')
 @login_required
@@ -143,40 +138,9 @@ def lista():
     )
 
 
-    # ----------------------------------------------------------
-    # 3.2 - Lista para a tabela
-    # ----------------------------------------------------------
-    query_mov = (
-        Movimentacao.query
-        .filter(
-            extract("month", Movimentacao.data) == mes,
-            extract("year", Movimentacao.data) == ano,
-            Movimentacao.tipo != "transferencia"
-        )
-        .order_by(Movimentacao.data.desc(), Movimentacao.id.desc())
-    )
-
-    movimentacoes = query_mov.all()
-
-    if mes and ano:
-        query_mov = filtrar_por_mes_ano(
-            query_mov,
-            Movimentacao.data,
-            mes,
-            ano
-        )
-
-
-    # Lista filtrada pela pesquisa.
-    # Esta é a lista usada pela tabela e pela paginação.
-    movimentacoes = (
-        query_mov
-        .order_by(
-            Movimentacao.data.desc(),
-            Movimentacao.id.desc()
-        )
-        .all()
-    )
+    # (Havia aqui um bloco "3.2 - Lista para a tabela" que consultava o mês inteiro de TODAS
+    # as famílias, sem filtro de família, e cujo resultado nunca era usado: o template recebe
+    # movimentacoes_periodo, já filtrado pela família. Removido.)
 
     # ==========================================================
     # 4. TODAS AS TRANSFERÊNCIAS DO PERÍODO

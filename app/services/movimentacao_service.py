@@ -163,11 +163,13 @@ class EditarMovimentacaoInput:
 
 def atualizar_movimentacao(mov: Movimentacao, dados: EditarMovimentacaoInput, *, familia_id: int) -> str:
     _validar_valor(dados.valor)  # antes de mexer em qualquer saldo
-    if not mov.conta.status:
+    # O bloqueio vem ANTES de olhar a conta: a linha "Fatura ..." de contas a pagar não
+    # tem conta (conta_id nulo) e acessar mov.conta.status nela dava erro 500.
+    verificar_bloqueio(mov.descricao)
+    if mov.conta is not None and not mov.conta.status:
         raise ContaInativaError(
             "Erro: Esta conta está encerrada/inativa. Reative a conta nas configurações antes de alterar seu histórico."
         )
-    verificar_bloqueio(mov.descricao)
 
     categoria = Categoria.query.filter_by(id=dados.categoria_id, familia_id=familia_id).first()
     if not categoria:
@@ -205,11 +207,11 @@ def atualizar_movimentacao(mov: Movimentacao, dados: EditarMovimentacaoInput, *,
 # Excluir movimentação
 # ---------------------------------------------------------------------------
 def excluir_movimentacao(mov: Movimentacao, *, familia_id: int) -> None:
-    if not mov.conta.status:
+    verificar_bloqueio(mov.descricao)  # antes de olhar a conta (a linha de fatura não tem conta)
+    if mov.conta is not None and not mov.conta.status:
         raise ContaInativaError(
             "Erro: Esta conta está encerrada/inativa. Reative a conta nas configurações antes de alterar seu histórico."
         )
-    verificar_bloqueio(mov.descricao)
 
     if mov.pago and mov.conta:
         _ajustar_saldo(mov.conta, mov.tipo, mov.valor, reverter=True)

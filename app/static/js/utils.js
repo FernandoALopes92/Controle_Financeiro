@@ -219,7 +219,7 @@ function aplicarConfirmacaoExclusao(selector, urlBuilder, onSuccess = () => loca
 function aplicarMascaraValor(idInput) {
   var elemento = document.getElementById(idInput);
   if (elemento) {
-    IMask(elemento, {
+    return IMask(elemento, {
       mask: Number,
       scale: 2, // casas decimais
       signed: false, // não permite número negativo
@@ -230,6 +230,18 @@ function aplicarMascaraValor(idInput) {
       mapToRadix: ['.'], // aceita ponto como vírgula
     });
   }
+  return null;
+}
+
+// Lê um valor no formato brasileiro ("1.234,56", "934,05", "10") como número.
+// Os pontos são separador de milhar e a vírgula é o decimal; vazio ou inválido vira 0.
+function lerValorBR(texto) {
+  var limpo = String(texto == null ? '' : texto)
+    .trim()
+    .replace(/\./g, '')
+    .replace(',', '.');
+  var numero = parseFloat(limpo);
+  return isFinite(numero) ? numero : 0;
 }
 
 // (Opcional) Função para aplicar máscara de porcentagem

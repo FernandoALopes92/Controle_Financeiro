@@ -20,6 +20,10 @@ from app.models import (
 # ---------------------------------------------------------------------------
 # Exceções de domínio (controller traduz em flash/json)
 # ---------------------------------------------------------------------------
+# Limite de parcelas de uma compra (protege contra digitação errada e abuso)
+MAXIMO_DE_PARCELAS = 120
+
+
 class CartaoServiceError(Exception):
     """Erro genérico de regra de negócio."""
 
@@ -63,6 +67,10 @@ class CartaoNaoEncontradoError(CartaoServiceError):
     pass
 class FaturaNaoSelecionadaError(CartaoServiceError):
     pass
+class ParcelasInvalidasError(CartaoServiceError):
+    pass
+
+
 class ValorInvalidoError(CartaoServiceError):
     def __init__(self, valor_input: str):
         self.valor_input = valor_input
@@ -77,7 +85,14 @@ def _avancar_mes(mes: int, ano: int, incremento: int = 1) -> tuple[int, int]:
         ano += 1
     return mes, ano
 def _parse_mes_ano(fatura_mes_ano: str) -> tuple[int, int]:
-    mes, ano = map(int, fatura_mes_ano.split("-"))
+    """"7-2026" -> (7, 2026). Texto fora desse formato (adulterado no navegador) vira um
+    erro de validação em vez de erro 500."""
+    try:
+        mes, ano = map(int, fatura_mes_ano.split("-"))
+    except (ValueError, AttributeError):
+        raise FaturaNaoSelecionadaError("Fatura inválida. Selecione uma das opções oferecidas.")
+    if not (1 <= mes <= 12) or not (2000 <= ano <= 2100):
+        raise FaturaNaoSelecionadaError("Fatura inválida. Selecione uma das opções oferecidas.")
     return mes, ano
 # ---------------------------------------------------------------------------
 # Faturas
@@ -310,6 +325,11 @@ def criar_movimentacao(
     faturas_modificadas: Set[int] = set()
     if dados.tipo_pagamento == "parcelado":
         numero_parcelas = dados.numero_parcelas
+        # Sem limite, "1000000" criaria um milhão de lançamentos e "0" daria divisão por zero.
+        if not isinstance(numero_parcelas, int) or not (1 <= numero_parcelas <= MAXIMO_DE_PARCELAS):
+            raise ParcelasInvalidasError(
+                f"Número de parcelas inválido: use de 1 a {MAXIMO_DE_PARCELAS}."
+            )
         if dados.tipo_valor == "total":
             num_dec = Decimal(numero_parcelas)
             valor_base = (valor / num_dec).quantize(Decimal("0.00"), rounding=ROUND_DOWN)

@@ -45,6 +45,23 @@ testes automatizados, regras novas de fatura de cartão e um pacote de seguranç
 
 ### Corrigido
 
+- **Pagamento de fatura:** um valor negativo ou zero era aceito (o negativo AUMENTAVA o saldo da conta)
+  e o formato `1.234,56` era recusado. Reabrir uma fatura já paga dizia "já está aberta"; agora orienta
+  a estornar o pagamento antes.
+- **Editar/excluir a linha "Fatura ..." de contas a pagar** dava erro 500; agora mostra o aviso de bloqueio.
+- **Cartões:** fechamento/vencimento fora de 1 a 31 eram aceitos (e depois toda compra no cartão dava
+  erro 500); limite `nan`/negativo; excluir cartão com compras ou faturas quebrava no banco (agora é
+  bloqueado com aviso, sem perder histórico).
+- **Contas:** saldo `nan`/`inf` ou com vírgula, data vazia ou inválida e nome vazio na edição davam erro 500.
+- **Categorias:** era possível criar subcategoria dentro de uma categoria de OUTRA família (e ela
+  aparecia na tela da outra família), categoria pai de si mesma, tipo inválido ou id inexistente.
+- **Metas de poupança:** `abc` dava erro 500 e `nan`/valores acima de 100 chegavam ao banco.
+- **Transferências:** a data ia como texto para o banco; datas inválidas estouravam erro.
+- **Compra no cartão:** número de parcelas sem limite (`1000000` criaria um milhão de lançamentos; `0`
+  dava divisão por zero), valor negativo sem marcar Estorno, data/ids digitados errado (erro 500 em vez
+  de aviso) e fatura adulterada no navegador.
+- As páginas `GET /movimentacoes/nova` e `GET /meios_pagamento/editar/<id>` davam erro 500 (template removido).
+- Mensagens de erro de pagar/estornar fatura e de excluir compra deixaram de expor o texto da exceção.
 - Valor digitado com ponto (ex.: `21.28`) virava número gigante ao atualizar compra do cartão.
 - Filtro de categorias do cartão zerava a tabela (lia a coluna errada).
 - A nova compra do cartão listava categorias de **outras famílias**.
@@ -69,10 +86,28 @@ testes automatizados, regras novas de fatura de cartão e um pacote de seguranç
 - Erros inesperados vão para o log, sem expor a exceção na tela.
 - `tools/limpar_banco.py` passou a exigir confirmação.
 
+### Alterado (regras novas)
+
+- Modal **Pagar fatura**: o campo de valor usa a máscara de moeda dos demais campos (digite `1234,56` e
+  aparece `1.234,56`); antes era um campo numérico do navegador, que não deixava usar ponto e vírgula juntos.
+  A comparação com o saldo da conta entende o formato brasileiro.
+- Compra parcelada: no máximo **120 parcelas**.
+- Compra no cartão: o valor digitado deve ser maior que zero (estorno é marcado pela opção Estorno/Crédito).
+- Movimentação, pagamento de fatura e cartão recusam valor zero/negativo; fechamento e vencimento do
+  cartão exigem dias de 1 a 31; metas de poupança exigem 0 a 100.
+- Categoria: tipo só `receita` ou `despesa`; subcategoria só dentro de categoria principal da mesma família.
+- As pastas de logos são caminhos absolutos a partir do app (configuráveis em `UPLOAD_LOGOS_CONTAS` e
+  `UPLOAD_LOGOS_CARTOES`).
+- Removido um bloco morto de `movimentacoes.lista` que consultava o mês de todas as famílias sem uso.
+
 ### Testes
 
-- De dezenas para **247 testes**; cobertura de ~54% para ~70%.
-- Novos testes de rota (isolamento entre famílias, reativação, monitor, pesquisa) e de segurança.
+- De dezenas para **623 testes**; cobertura de ~54% para **~95%** (todas as rotas acima de 88%).
+- **Toda rota exige login:** um teste percorre a lista de rotas do Flask e falha se alguma nova esquecer o
+  `@login_required`.
+- **Isolamento entre famílias:** 40 casos em que o usuário de uma família tenta ler/alterar dados de outra.
+- Testes de rota de faturas, contas, cartões, categorias, movimentações, transferências, cartão (compras),
+  relatórios e dashboard.
 - A suíte roda sem `.env` (chave de teste no `conftest.py`), como no GitHub Actions.
 
 ### Removido

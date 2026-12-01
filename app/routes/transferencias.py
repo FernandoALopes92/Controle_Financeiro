@@ -1,4 +1,5 @@
 from datetime import date
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
 from flask import Blueprint, render_template, request, redirect, url_for, flash
@@ -44,12 +45,20 @@ def nova_transferencia():
             flash("Valor inválido. Use um número com ponto ou vírgula (ex.: 21,28).", "danger")
             return _voltar()
 
+        # A data vira objeto date AQUI (antes ia como texto direto para o banco: o
+        # PostgreSQL convertia sozinho, mas "2026-02-30" estourava erro no banco).
+        try:
+            data_transferencia = datetime.strptime(data, "%Y-%m-%d").date()
+        except (ValueError, TypeError):
+            flash("Data inválida.", "danger")
+            return _voltar()
+
         try:
             dados = transf_service.NovaTransferenciaInput(
                 origem_id=int(origem_id_raw),
                 destino_id=int(destino_id_raw),
                 valor=valor,
-                data=data,
+                data=data_transferencia,
                 descricao=descricao,
             )
         except (ValueError, InvalidOperation):
@@ -113,11 +122,17 @@ def editar_transferencia(id):
         return _voltar()
 
     try:
+        data_transferencia = datetime.strptime(data, "%Y-%m-%d").date()
+    except (ValueError, TypeError):
+        flash("Data inválida.", "danger")
+        return _voltar()
+
+    try:
         dados = transf_service.EditarTransferenciaInput(
             origem_id=int(origem_id_raw),
             destino_id=int(destino_id_raw),
             valor=valor,
-            data=data,
+            data=data_transferencia,
             descricao=descricao,
         )
     except (ValueError, InvalidOperation):
