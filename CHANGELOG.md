@@ -98,6 +98,8 @@ testes automatizados, regras novas de fatura de cartão e um pacote de seguranç
 - Categoria: tipo só `receita` ou `despesa`; subcategoria só dentro de categoria principal da mesma família.
 - As pastas de logos são caminhos absolutos a partir do app (configuráveis em `UPLOAD_LOGOS_CONTAS` e
   `UPLOAD_LOGOS_CARTOES`).
+- `Movimentacao.query.get_or_404()` (obsoleto no SQLAlchemy 2.0) trocado por `db.get_or_404()`: a suíte
+  roda sem avisos.
 - Removido um bloco morto de `movimentacoes.lista` que consultava o mês de todas as famílias sem uso.
 
 ### Testes

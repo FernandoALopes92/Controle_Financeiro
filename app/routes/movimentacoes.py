@@ -317,7 +317,7 @@ def lista():
 @movimentacoes_bp.route('/<int:id>/json')
 @login_required
 def obter_movimentacao(id):
-    movimentacao = Movimentacao.query.get_or_404(id)
+    movimentacao = db.get_or_404(Movimentacao, id)
 
     if movimentacao.familia_id != current_user.familia_id:
         return {"erro": "Acesso negado"}, 403
@@ -336,7 +336,7 @@ def obter_movimentacao(id):
 @movimentacoes_bp.route('/<int:id>/editar', methods=['POST'])
 @login_required
 def editar(id):
-    mov = Movimentacao.query.get_or_404(id)
+    mov = db.get_or_404(Movimentacao, id)
 
     if mov.familia_id != current_user.familia_id:
         flash("Você não tem permissão para editar essa movimentação.", "danger")
@@ -390,7 +390,7 @@ def editar(id):
 @movimentacoes_bp.route('/<int:id>/excluir', methods=['POST'])
 @login_required
 def excluir(id):
-    mov = Movimentacao.query.get_or_404(id)
+    mov = db.get_or_404(Movimentacao, id)
 
     if mov.familia_id != current_user.familia_id:
         return {"erro": "Acesso negado"}, 403

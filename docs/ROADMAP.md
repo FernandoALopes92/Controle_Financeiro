@@ -89,7 +89,7 @@ Sistema desenvolvido em Python + Flask + PostgreSQL para controle financeiro fam
 
 ## Manutenção
 
-- [ ] Trocar `Query.get()`/`get_or_404()` pelo padrão novo do SQLAlchemy 2.0 (hoje geram avisos nos testes).
+- [x] Trocar `Query.get_or_404()` pelo padrão novo do SQLAlchemy 2.0 (`db.get_or_404`); a suíte roda sem avisos.
 
 ---
 
