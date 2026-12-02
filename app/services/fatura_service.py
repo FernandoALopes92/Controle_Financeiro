@@ -31,6 +31,14 @@ class FaturaJaAbertaError(FaturaServiceError):
     pass
 
 
+class FaturaPagaNaoPodeReabrirError(FaturaServiceError):
+    pass
+
+
+class ValorPagamentoInvalidoError(FaturaServiceError):
+    pass
+
+
 class FaturaPrecisaEstarFechadaError(FaturaServiceError):
     pass
 
@@ -134,6 +142,11 @@ def fechar_fatura(fatura: Fatura, *, usuario_id: int, familia_id: int) -> str:
 # Reabrir fatura
 # ---------------------------------------------------------------------------
 def reabrir_fatura(fatura: Fatura, *, familia_id: int) -> str:
+    if fatura.status in ("pago", "pago_parcial"):
+        # Antes caía na mensagem "já está aberta", que era falsa para fatura paga.
+        raise FaturaPagaNaoPodeReabrirError(
+            "Esta fatura tem pagamento registrado. Estorne o pagamento antes de reabri-la."
+        )
     if fatura.status != "fechada":
         raise FaturaJaAbertaError("A fatura já está aberta.")
 
@@ -160,6 +173,11 @@ class PagamentoFaturaInput:
 
 
 def pagar_fatura(fatura: Fatura, dados: PagamentoFaturaInput, *, usuario_id: int, familia_id: int) -> str:
+    # Um valor negativo AUMENTARIA o saldo da conta (conta.saldo_atual -= valor) e
+    # NaN/Infinity quebrariam as contas: só aceita número finito maior que zero.
+    if not isinstance(dados.valor, Decimal) or not dados.valor.is_finite() or dados.valor <= 0:
+        raise ValorPagamentoInvalidoError("O valor do pagamento deve ser maior que zero.")
+
     conta = Conta.query.filter_by(id=dados.conta_id, familia_id=familia_id).first()
     if not conta:
         raise ContaInvalidaError("Conta selecionada inválida.")

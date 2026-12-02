@@ -19,9 +19,14 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip                              # reaproveita downloads entre execuções
+          cache-dependency-path: requirements*.txt
 
-      - name: Instalar as dependências do projeto
-        run: pip install -r requirements.txt
+      - name: Instalar as dependências (produção + testes)
+        run: pip install -r requirements-dev.txt
+
+      - name: Verificar que não há segredos nem dados no repositório
+        run: python tools/verificar_commit.py --tudo
 
       - name: Rodar os testes automatizados
-        run: pytest -v
+        run: pytest -v --cov=app --cov-report=term-missing:skip-covered

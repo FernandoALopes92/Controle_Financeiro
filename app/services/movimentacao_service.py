@@ -14,6 +14,7 @@ from typing import Optional
 from dateutil.relativedelta import relativedelta
 
 from app.models import Categoria, Conta, Movimentacao, db
+from app.utils.recorrencia import meses_da_recorrencia
 
 
 # ---------------------------------------------------------------------------
@@ -21,6 +22,10 @@ from app.models import Categoria, Conta, Movimentacao, db
 # ---------------------------------------------------------------------------
 class MovimentacaoServiceError(Exception):
     """Erro genérico de regra de negócio ligado a movimentações de conta."""
+
+
+class ValorInvalidoError(MovimentacaoServiceError):
+    pass
 
 
 class CategoriaInvalidaError(MovimentacaoServiceError):
@@ -37,6 +42,13 @@ class ContaInativaError(MovimentacaoServiceError):
 
 class MovimentacaoBloqueadaError(MovimentacaoServiceError):
     """Faturas e transferências não podem ser editadas/excluídas por aqui."""
+
+
+def _validar_valor(valor) -> None:
+    """Defesa em profundidade: um NaN/Infinity (ou valor <= 0) que chegasse ao
+    banco contaminaria o saldo da conta inteira."""
+    if not isinstance(valor, Decimal) or not valor.is_finite() or valor <= 0:
+        raise ValorInvalidoError("O valor deve ser um número maior que zero.")
 
 
 # ---------------------------------------------------------------------------
@@ -85,10 +97,11 @@ class NovaMovimentacaoInput:
     valor: Decimal
     conta_id: int
     pago: bool
-    replicar: str  # "3_meses" | outro valor = não replica
+    replicar: str  # "3_meses" | "6_meses" | "12_meses" | outro valor = não replica
 
 
 def criar_movimentacao(dados: NovaMovimentacaoInput, *, usuario_id: int, familia_id: int) -> str:
+    _validar_valor(dados.valor)
     categoria = Categoria.query.filter_by(id=dados.categoria_id, familia_id=familia_id).first()
     if not categoria or not categoria.tipo:
         raise CategoriaInvalidaError("Categoria inválida ou sem tipo.")
@@ -115,8 +128,9 @@ def criar_movimentacao(dados: NovaMovimentacaoInput, *, usuario_id: int, familia
         pago=dados.pago,
     ))
 
-    if dados.replicar == "3_meses":
-        for i in range(1, 4):
+    meses_recorrencia = meses_da_recorrencia(dados.replicar)
+    if meses_recorrencia:
+        for i in range(1, meses_recorrencia + 1):
             data_futura = dados.data + relativedelta(months=i)
             db.session.add(Movimentacao(
                 usuario_id=usuario_id,
@@ -148,11 +162,14 @@ class EditarMovimentacaoInput:
 
 
 def atualizar_movimentacao(mov: Movimentacao, dados: EditarMovimentacaoInput, *, familia_id: int) -> str:
-    if not mov.conta.status:
+    _validar_valor(dados.valor)  # antes de mexer em qualquer saldo
+    # O bloqueio vem ANTES de olhar a conta: a linha "Fatura ..." de contas a pagar não
+    # tem conta (conta_id nulo) e acessar mov.conta.status nela dava erro 500.
+    verificar_bloqueio(mov.descricao)
+    if mov.conta is not None and not mov.conta.status:
         raise ContaInativaError(
             "Erro: Esta conta está encerrada/inativa. Reative a conta nas configurações antes de alterar seu histórico."
         )
-    verificar_bloqueio(mov.descricao)
 
     categoria = Categoria.query.filter_by(id=dados.categoria_id, familia_id=familia_id).first()
     if not categoria:
@@ -190,11 +207,11 @@ def atualizar_movimentacao(mov: Movimentacao, dados: EditarMovimentacaoInput, *,
 # Excluir movimentação
 # ---------------------------------------------------------------------------
 def excluir_movimentacao(mov: Movimentacao, *, familia_id: int) -> None:
-    if not mov.conta.status:
+    verificar_bloqueio(mov.descricao)  # antes de olhar a conta (a linha de fatura não tem conta)
+    if mov.conta is not None and not mov.conta.status:
         raise ContaInativaError(
             "Erro: Esta conta está encerrada/inativa. Reative a conta nas configurações antes de alterar seu histórico."
         )
-    verificar_bloqueio(mov.descricao)
 
     if mov.pago and mov.conta:
         _ajustar_saldo(mov.conta, mov.tipo, mov.valor, reverter=True)

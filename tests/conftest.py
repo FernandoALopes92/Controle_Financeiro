@@ -23,6 +23,9 @@ def app():
         "TESTING": True,
         "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
         "WTF_CSRF_ENABLED": False,  # não precisamos validar token CSRF nos testes
+        # Chave fixa só para testes: sem ela, a sessão (login nos testes de rota)
+        # não funciona quando não existe .env — como no GitHub Actions.
+        "SECRET_KEY": "chave-somente-para-testes",
     })
 
     with app.app_context():
@@ -124,3 +127,132 @@ def categoria_receita(db, familia):
     db.session.add(categoria)
     db.session.commit()
     return categoria
+
+
+# ---------------------------------------------------------------------------
+# Fixtures para testes de ROTA (cliente logado e uma segunda família)
+# ---------------------------------------------------------------------------
+@pytest.fixture
+def client(app, usuario):
+    """Cliente de teste já logado como o usuário de teste (família A)."""
+    cliente = app.test_client()
+    with cliente.session_transaction() as sessao:
+        sessao["_user_id"] = str(usuario.id)
+        sessao["_fresh"] = True
+    return cliente
+
+
+@pytest.fixture
+def familia_b(db):
+    """Uma SEGUNDA família completa, com dados de todos os tipos.
+
+    Serve para provar que o usuário da família A nunca enxerga nem altera nada
+    da família B. Todos os textos usam o prefixo "ZZFAMB_" para ser fácil procurar
+    vazamentos no HTML das páginas.
+    """
+    from types import SimpleNamespace
+
+    from app.models import (
+        Fatura, MovimentacaoCartao, Movimentacao, Transferencia,
+    )
+
+    fam = Familia(nome="Família B")
+    db.session.add(fam)
+    db.session.commit()
+
+    user = Usuario(nome="Usuário B", email="b@b.com", familia_id=fam.id)
+    user.set_senha("senhaB123")
+    db.session.add(user)
+    db.session.commit()
+
+    def nova_conta(nome, saldo):
+        c = Conta(nome=nome, data=date(2026, 1, 1), saldo_inicial=Decimal(saldo), saldo_atual=Decimal(saldo),
+                  tipo="Conta Corrente", usuario_id=user.id, familia_id=fam.id)
+        db.session.add(c)
+        db.session.commit()
+        return c
+
+    conta_1 = nova_conta("ZZFAMB_Conta_1", "500.00")
+    conta_2 = nova_conta("ZZFAMB_Conta_2", "0.00")
+
+    pai = Categoria(nome="ZZFAMB_Pai", tipo="despesa", familia_id=fam.id)
+    db.session.add(pai)
+    db.session.commit()
+    cat = Categoria(nome="ZZFAMB_Categoria", tipo="despesa", familia_id=fam.id, categoria_pai_id=pai.id)
+    db.session.add(cat)
+    db.session.commit()
+
+    cartao_b = MeioPagamento(nome="ZZFAMB_Cartao", tipo="cartao_credito", limite=Decimal("1000.00"),
+                             fechamento_dia=10, vencimento_dia=20, usuario_id=user.id, familia_id=fam.id)
+    db.session.add(cartao_b)
+    db.session.commit()
+
+    fatura = Fatura(cartao_id=cartao_b.id, mes=7, ano=2026, data_fechamento=date(2026, 7, 10),
+                    data_vencimento=date(2026, 7, 20), status="fechada", saldo=Decimal("100.00"),
+                    familia_id=fam.id)
+    db.session.add(fatura)
+    db.session.commit()
+
+    mov_cartao = MovimentacaoCartao(descricao="ZZFAMB_Compra_Cartao", valor=Decimal("100.00"),
+                                    data_compra=date(2026, 7, 3), cartao_id=cartao_b.id,
+                                    categoria_id=cat.id, usuario_id=user.id, familia_id=fam.id,
+                                    numero_parcelas=1, parcela_atual=1, fatura_id=fatura.id)
+    mov = Movimentacao(usuario_id=user.id, familia_id=fam.id, data=date(2026, 7, 5),
+                       descricao="ZZFAMB_Despesa", categoria_id=cat.id, tipo="despesa",
+                       valor=Decimal("50.00"), conta_id=conta_1.id, pago=True)
+    transf = Transferencia(usuario_id=user.id, familia_id=fam.id, conta_origem_id=conta_1.id,
+                           conta_destino_id=conta_2.id, valor=Decimal("10.00"),
+                           data_transferencia=date(2026, 7, 6))
+    db.session.add_all([mov_cartao, mov, transf])
+    db.session.commit()
+
+    return SimpleNamespace(
+        familia=fam, usuario=user, conta=conta_1, conta_2=conta_2, categoria=cat, categoria_pai=pai,
+        cartao=cartao_b, fatura=fatura, mov_cartao=mov_cartao, mov=mov, transferencia=transf,
+    )
+
+
+@pytest.fixture
+def flashes():
+    """Devolve uma função que lê (e limpa) as mensagens flash guardadas na sessão do cliente.
+
+    Uso:  mensagens = flashes(client)  ->  [("success", "Conta adicionada!"), ...]
+    Serve para testar a resposta de rotas que redirecionam, sem precisar seguir o redirect.
+    """
+    def _ler(cliente):
+        with cliente.session_transaction() as sessao:
+            return [tuple(item) for item in sessao.pop("_flashes", [])]
+
+    return _ler
+
+
+@pytest.fixture
+def contexto_da_pagina(app, client):
+    """Devolve uma função (url, nome_do_template) -> variáveis que a rota entregou ao template.
+
+    Testar as VARIÁVEIS (e não o HTML) deixa o teste imune a mudanças visuais.
+    """
+    from contextlib import contextmanager
+
+    from flask import template_rendered
+
+    @contextmanager
+    def capturar():
+        gravados = []
+
+        def gravar(sender, template, context, **extra):
+            gravados.append((template.name, context))
+
+        template_rendered.connect(gravar, app)
+        try:
+            yield gravados
+        finally:
+            template_rendered.disconnect(gravar, app)
+
+    def _obter(url, nome_template):
+        with capturar() as gravados:
+            resposta = client.get(url)
+        assert resposta.status_code == 200, f"{url} respondeu {resposta.status_code}"
+        return next(ctx for nome, ctx in gravados if nome == nome_template)
+
+    return _obter

@@ -1,0 +1,251 @@
+/* ==========================================================
+   SIDEBAR
+========================================================== */
+
+.app-sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+
+  width: 80px;
+  height: 100vh;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  padding: 24px 0;
+
+  background:
+    radial-gradient(circle at top, rgba(139, 92, 246, 0.35), transparent 35%),
+    linear-gradient(180deg, var(--color-primary-700), var(--color-primary-900));
+
+  box-shadow: 10px 0 25px rgba(0, 0, 0, 0.12);
+
+  z-index: 1000;
+
+  transition:
+    background 0.3s,
+    box-shadow 0.3s;
+}
+
+/* ==========================================================
+   LOGO
+========================================================== */
+
+.sidebar-logo {
+  width: 54px;
+  height: 54px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  margin: 0 auto 24px;
+
+  border-radius: 18px;
+
+  color: #fff;
+
+  font-size: 1.35rem;
+
+  background: rgba(255, 255, 255, 0.08);
+
+  border: 1px solid rgba(255, 255, 255, 0.12);
+
+  transition: 0.25s;
+}
+
+.sidebar-logo:hover {
+  transform: translateY(-2px);
+
+  background: rgba(255, 255, 255, 0.16);
+
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.18);
+}
+/* ==========================================================
+   MENU
+========================================================== */
+
+.sidebar-nav {
+  width: 100%;
+
+  display: flex;
+  flex-direction: column;
+
+  gap: 8px;
+}
+
+.sidebar-nav hr {
+  width: 32px;
+
+  margin: 16px auto;
+
+  border-color: rgba(255, 255, 255, 0.2);
+
+  opacity: 0.35;
+}
+.sidebar-nav .nav-link {
+  width: 54px;
+  height: 54px;
+
+  margin: auto;
+
+  display: flex;
+
+  align-items: center;
+
+  justify-content: center;
+
+  border-radius: 16px;
+
+  color: rgba(255, 255, 255, 0.82);
+
+  text-decoration: none;
+
+  position: relative;
+
+  transition:
+    background 0.22s,
+    color 0.22s,
+    transform 0.22s,
+    box-shadow 0.22s;
+}
+.sidebar-nav .nav-link i {
+  font-size: 1.25rem;
+}
+.sidebar-nav .nav-link:hover {
+  color: white;
+
+  background: rgba(255, 255, 255, 0.1);
+  transform: scale(1.05);
+
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
+}
+
+.sidebar-nav .nav-link.active {
+  background: var(--color-white);
+  color: var(--color-primary-600);
+  box-shadow:
+    0 8px 18px rgba(0, 0, 0, 0.12),
+    0 0 18px rgba(255, 255, 255, 0.18);
+}
+
+.sidebar-user {
+  margin-top: auto;
+
+  width: 100%;
+
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 10px;
+
+  padding-top: 18px;
+
+  border-top: 1px solid rgba(255, 255, 255, 0.15);
+}
+.sidebar-user .nav-link {
+  width: 56px;
+  height: 56px;
+
+  margin: auto;
+
+  display: flex;
+
+  align-items: center;
+
+  justify-content: center;
+
+  border-radius: 18px;
+
+  color: rgba(255, 255, 255, 0.82);
+
+  text-decoration: none;
+}
+.sidebar-user .nav-link:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: white;
+  transform: scale(1.05);
+}
+/* ==========================================================
+   TOOLTIPS
+========================================================== */
+
+.sidebar-nav .nav-link,
+.sidebar-user .nav-link {
+  position: relative;
+}
+
+.sidebar-nav .nav-link span,
+.sidebar-user .nav-link span {
+  position: absolute;
+
+  left: 86px;
+
+  top: 50%;
+
+  transform: translateY(-50%);
+
+  white-space: nowrap;
+
+  padding: 12px 18px;
+
+  border-radius: 14px;
+
+  color: white;
+
+  font-size: 0.92rem;
+
+  font-weight: 600;
+
+  opacity: 0;
+
+  visibility: hidden;
+
+  pointer-events: none;
+
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease;
+
+  transition-delay: 0.08s;
+
+  transform: translateY(-50%) translateX(-14px);
+
+  z-index: 9999;
+
+  background: linear-gradient(135deg, rgba(97, 70, 190, 0.8), rgba(58, 36, 120, 0.82));
+
+  backdrop-filter: blur(16px);
+
+  border: 1px solid rgba(255, 255, 255, 0.08);
+
+  box-shadow: 0 12px 32px rgba(54, 27, 120, 0.3);
+}
+.sidebar-nav .nav-link:hover span,
+.sidebar-user .nav-link:hover span {
+  opacity: 1;
+
+  visibility: visible;
+
+  transform: translateY(-50%) translateX(0);
+}
+.sidebar-nav .nav-link span::before,
+.sidebar-user .nav-link span::before {
+  content: '';
+
+  position: absolute;
+
+  left: -6px;
+
+  top: 50%;
+
+  transform: translateY(-50%) rotate(45deg);
+
+  width: 12px;
+
+  height: 12px;
+
+  background: #3a2478;
+}

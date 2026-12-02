@@ -1,0 +1,18 @@
+#!/bin/sh
+# Hook de pré-commit: roda tools/verificar_commit.py antes de cada "git commit".
+# Ativar (uma vez por clone do repositório):   git config core.hooksPath .githooks
+# Pular uma vez (só se for falso positivo):    git commit --no-verify
+
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+# Procura o Python: primeiro o do .venv do projeto, depois o do sistema.
+for py in ".venv/Scripts/python.exe" ".venv/bin/python" python3 python py; do
+  if [ -x "$py" ] || command -v "$py" >/dev/null 2>&1; then
+    "$py" tools/verificar_commit.py
+    exit $?
+  fi
+done
+
+echo "Não encontrei o Python para rodar tools/verificar_commit.py."
+echo "Ative o .venv, ou pule a verificação desta vez com: git commit --no-verify"
+exit 1

@@ -1,40 +1,19 @@
-{% extends "navbar/base.html" %} {% block content %}
-<div class="container mt-4">
-  <div class="row mb-4">
-    <div class="col-md-9">
-      <h2 class="mb-4">Minhas Contas</h2>
-    </div>
-    <div class="col-md-3 p-0">
-      <!-- Botão para abrir modal de adicionar conta -->
-      <button
-        class="btn btn-purple w-100 mb-3"
-        data-bs-toggle="modal"
-        data-bs-target="#modalNovaConta"
-      >
-        + Nova Conta
-      </button>
-    </div>
-
-    <!-- Flash messages -->
-    {% with messages = get_flashed_messages(with_categories=true) %} {% if
-    messages %} {% for category, message in messages %}
-    <div
-      class="alert alert-{{ category }} alert-dismissible fade show"
-      role="alert"
-    >
-      {{ message }}
-      <button
-        type="button"
-        class="btn-close"
-        data-bs-dismiss="alert"
-        aria-label="Close"
-      ></button>
-    </div>
-    {% endfor %} {% endif %} {% endwith %}
-
-    <!-- Tabela de contas -->
-    <table class="table table-striped text-center align-middle mx-auto">
-      <thead class="table-dark">
+{% extends "navbar/base.html" %} {% block title %}Cadastro Contas{% endblock %} {% block page_styles %}
+<link rel="stylesheet" href="" />
+{% endblock %} {% block page_header %} {% set page_eyebrow = 'Organização' %} {% set page_title = 'Minhas contas' %} {%
+set page_subtitle = 'Gerencie saldos, tipos e disponibilidade das suas contas.' %} {% set page_actions %}
+<div class="page-header__action">
+  <button class="btn btn-primary page-header__form-button" data-bs-toggle="modal" data-bs-target="#modalNovaConta">
+    <i class="bi bi-plus-lg me-1"></i>
+    Nova Conta
+  </button>
+</div>
+{% endset %} {% include "components/page_header.html" %} {% endblock %} {% block content %}
+<div class="business-page business-page--accounts">
+  <!-- Tabela de contas -->
+  <div class="table-responsive">
+    <table class="table table-hover">
+      <thead class="">
         <tr>
           <th>Nome</th>
           <th>Data</th>
@@ -59,175 +38,99 @@
             <img
               src="{{ url_for('static', filename='logos/contas/' ~ conta.logo) }}"
               alt="{{ conta.nome }} logo"
-              width="40"
-              height="40"
-              class="me-2 align-middle"
-            />
+              class="logo-img" />
             {% else %} - {% endif %}
           </td>
           <td>
             {% if conta.status %}
-            <span class="badge bg-success fs-8 px-4 py-2">Ativo</span>
+            <span class="badge bg-success px-3 py-2">Ativo</span>
             {% else %}
-            <span class="badge bg-secondary fs-8 px-4 py-2">Inativo</span>
+            <span class="badge bg-secondary px-3 py-2">Inativo</span>
             {% endif %}
           </td>
 
           <td>
+            {% if not conta.status %}
+            <!-- Conta inativa: só pode ser reativada -->
+            <form method="POST" action="{{ url_for('contas.reativar_conta', id=conta.id) }}" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <button type="submit" class="btn btn-sm btn-outline-roxo-azulado btn-reativar" title="Reativar">
+                  <i class="bi bi-arrow-counterclockwise"></i>
+                </button>
+            </form>
+            {% else %}
             <!-- Botão Editar -->
             <button
-              class="btn btn-sm btn-roxo-azulado btn-editar"
+              class="btn btn-sm btn-outline-roxo-azulado btn-editar"
               title="Editar"
               data-bs-toggle="modal"
-              data-bs-target="#modalEditarConta{{ conta.id }}"
-            >
+              data-bs-target="#modalEditarConta{{ conta.id }}">
               <i class="bi bi-pencil-fill"></i>
             </button>
 
             <!-- Botão Excluir -->
             <button
-              class="btn btn-sm btn-purple btn-excluir"
+              class="btn btn-sm btn-outline-roxo-azulado btn-excluir"
               data-bs-toggle="modal"
-              data-bs-target="#modalExcluirConta{{ conta.id }}"
-            >
+              data-bs-target="#modalExcluirConta{{ conta.id }}">
               <i class="bi bi-trash3"></i>
             </button>
+            {% endif %}
           </td>
         </tr>
 
         <!------------------------------------------------------------------------------------------------------------------------->
+        {% set modal_id = 'modalEditarConta' ~ conta.id %} {% set modal_title = 'Editar Conta' %} {% set modal_icon =
+        'bi-pencil-square' %} {% set modal_submit_text = 'Salvar' %} {% set modal_submit_class = 'btn-roxo-azulado' %}
+
         <!-- Modal Editar -->
         <div
           class="modal fade"
           id="modalEditarConta{{ conta.id }}"
           tabindex="-1"
-          aria-labelledby="modalEditarLabel{{ conta.id }}"
-          aria-hidden="true"
-        >
+          aria-labelledby="modalEditarConta{{ conta.id }}Label"
+          aria-hidden="true">
           <div class="modal-dialog">
             <form
               method="POST"
               enctype="multipart/form-data"
-              action="{{ url_for('contas.editar_conta', id=conta.id) }}"
-            >
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+              action="{{ url_for('contas.editar_conta', id=conta.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
               <div class="modal-content">
-                <div class="modal-header">
-                  <h5 class="modal-title">Editar Conta</h5>
-                  <button
-                    type="button"
-                    class="btn-close"
-                    data-bs-dismiss="modal"
-                    aria-label="Fechar"
-                  ></button>
-                </div>
-                <div class="modal-body">
-                  <div class="mb-3">
-                    <label for="nome" class="form-label">Nome</label>
-                    <input
-                      type="text"
-                      class="form-control"
-                      name="nome"
-                      value="{{ conta.nome }}"
-                      required
-                    />
-                  </div>
-
-                  <div class="mb-3">
-                    <label for="data" class="form-label">Data</label>
-                    <input
-                      type="date"
-                      class="form-control"
-                      name="data"
-                      value="{{ conta.data }}"
-                      required
-                    />
-                  </div>
-                  <div class="mb-3">
-                    <label for="saldo_inicial" class="form-label"
-                      >Saldo Inicial</label
-                    >
-                    <input
-                      type="number"
-                      step="0.01"
-                      class="form-control"
-                      name="saldo_inicial"
-                      value="{{ conta.saldo_inicial }}"
-                    />
-                  </div>
-                 <div class="mb-3">
-                    <label for="tipo" class="form-label">Tipo</label>
-                    <select class="form-select" name="tipo" required> 
-                      <option value="carteira" {% if conta.tipo == 'carteira' %}selected{% endif %}>Carteira</option>
-                      <option value="conta_corrente" {% if conta.tipo == 'conta_corrente' %}selected{% endif %}>Conta Corrente</option>
-                      <option value="investimento" {% if conta.tipo == 'investimento' %}selected{% endif %}>Investimento</option>
-                    </select>
-                  </div>
-                  <div class="mb-3">
-                    <label for="logo" class="form-label">Logo</label>
-                    <input
-                      type="file"
-                      class="form-control"
-                      name="logo"
-                      value="{{ conta.logo }}"
-                      accept="image/*"
-                    />
-                  </div>
-                </div>
-                <div class="modal-footer">
-                  <button type="submit" class="btn btn-roxo-azulado">Salvar</button>
-                  <button
-                    type="button"
-                    class="btn btn-secondary"
-                    data-bs-dismiss="modal"
-                  >
-                    Cancelar
-                  </button>
-                </div>
+                {% include "components/modal_header.html" %}
+                <div class="modal-body">{% include "navbar/modal_contas.html" %}</div>
+                {% include "components/modal_footer.html" %}
               </div>
             </form>
           </div>
         </div>
 
+        {% set modal_id = 'modalExcluirConta' ~ conta.id %} {% set modal_title = 'Confirmar Exclusão' %} {% set
+        modal_icon = 'bi-trash3' %} {% set modal_submit_text = 'Excluir' %} {% set modal_submit_class = 'btn-danger' %}
         <!-- Modal Excluir -->
         <div
           class="modal fade"
           id="modalExcluirConta{{ conta.id }}"
           tabindex="-1"
-          aria-labelledby="modalExcluirLabel{{ conta.id }}"
-          aria-hidden="true"
-        >
+          aria-labelledby="modalExcluirConta{{ conta.id }}Label"
+          aria-hidden="true">
           <div class="modal-dialog">
-            <form
-              method="POST"
-              enctype="multipart/form-data"
-              action="{{ url_for('contas.excluir_conta', id=conta.id) }}"
-            >
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+            <form method="POST" action="{{ url_for('contas.excluir_conta', id=conta.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
               <div class="modal-content">
-                <div class="modal-header">
-                  <h5 class="modal-title">Confirmar Exclusão</h5>
-                  <button
-                    type="button"
-                    class="btn-close"
-                    data-bs-dismiss="modal"
-                    aria-label="Fechar"
-                  ></button>
-                </div>
+                {% include "components/modal_header.html" %}
                 <div class="modal-body">
                   Tem certeza que deseja excluir a conta
-                  <strong>{{ conta.nome }}</strong>?
+                  <strong class="text-danger">{{ conta.nome }}</strong>
+                  ?
+                  <p class="text-muted small mt-2 mb-0">
+                    Se a conta nunca teve movimentações, ela será <strong>excluída permanentemente</strong>
+                    (inclusive o saldo inicial). Se já tem histórico, será apenas <strong>inativada</strong>
+                    &mdash; o histórico é mantido e você pode reativá-la depois. Para inativar, o saldo precisa
+                    estar zerado e sem lançamentos pendentes.
+                  </p>
                 </div>
-                <div class="modal-footer">
-                  <button type="submit" class="btn btn-danger">Excluir</button>
-                  <button
-                    type="button"
-                    class="btn btn-secondary"
-                    data-bs-dismiss="modal"
-                  >
-                    Cancelar
-                  </button>
-                </div>
+                {% include "components/modal_footer.html" %}
               </div>
             </form>
           </div>
@@ -238,82 +141,21 @@
     </table>
   </div>
 
+  {% set modal_id = 'modalNovaConta' %} {% set modal_title = 'Nova Conta' %} {% set modal_icon = 'bi-wallet2' %} {% set
+  modal_submit_text = 'Cadastrar' %} {% set modal_submit_class = 'btn-primary' %}
+
   <!-- Modal Nova Conta -->
-  <div
-    class="modal fade"
-    id="modalNovaConta"
-    tabindex="-1"
-    aria-labelledby="modalNovaContaLabel"
-    aria-hidden="true"
-  >
+  <div class="modal fade" id="modalNovaConta" tabindex="-1" aria-labelledby="modalNovaContaLabel" aria-hidden="true">
     <div class="modal-dialog">
-      <form
-        method="POST"
-        enctype="multipart/form-data"
-        action="{{ url_for('contas.listar') }}"
-      >
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+      <form method="POST" enctype="multipart/form-data" action="{{ url_for('contas.listar') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+
         <div class="modal-content">
-          <div class="modal-header">
-            <h5 class="modal-title">Nova Conta</h5>
-            <button
-              type="button"
-              class="btn-close"
-              data-bs-dismiss="modal"
-              aria-label="Fechar"
-            ></button>
-          </div>
-          <div class="modal-body">
-            <div class="mb-3">
-              <label for="nome" class="form-label">Nome</label>
-              <input type="text" class="form-control" name="nome" required />
-            </div>
-            <div class="mb-3">
-              <label for="data" class="form-label">Data</label>
-              <input type="date" class="form-control" name="data" required />
-            </div>
+          {% include "components/modal_header.html" %}
 
-            <div class="mb-3">
-              <label for="saldo_inicial" class="form-label"
-                >Saldo Inicial</label
-              >
-              <input
-                type="number"
-                step="0.01"
-                class="form-control"
-                name="saldo_inicial"
-              />
-            </div>
-            <div class="mb-3">
-              <label for="tipo" class="form-label">Tipo</label>
-              <select class="form-select" name="tipo" required>
-                <option value="">Selecione</option>
-                <option value="carteira">Carteira</option>
-                <option value="conta_corrente">Conta Corrente</option>
-                <option value="investimento">Investimento</option>
-              </select>
-            </div>
-            <div class="mb-3">
-              <label for="logo" class="form-label">Logo</label>
-              <input
-                type="file"
-                class="form-control"
-                name="logo"
-                accept="image/*"
-              />
-            </div>
-          </div>
+          <div class="modal-body">{% with conta = none %} {% include "navbar/modal_contas.html" %} {% endwith %}</div>
 
-          <div class="modal-footer">
-              <button type="submit" class="btn btn-purple">Cadastrar</button>
-              <button
-              type="button"
-              class="btn btn-secondary"
-              data-bs-dismiss="modal"
-            >
-              Cancelar
-            </button>
-          </div>
+          {% include "components/modal_footer.html" %}
         </div>
       </form>
     </div>

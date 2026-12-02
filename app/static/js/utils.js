@@ -15,17 +15,50 @@ function fecharAlertsAutomaticamente(tempo = 1500) {
   }, tempo); // tempo em milissegundos
 }
 
-// Chama a função para fechar os alerts após 4 segundos
-fecharAlertsAutomaticamente(1500); // Passando 4 segundos como exemplo
+// Chama a função para fechar os alerts após 1.5 segundos
+fecharAlertsAutomaticamente(1500); //
+
+const tiposToast = {
+  success: 'success',
+  danger: 'danger',
+  warning: 'warning',
+  info: 'info',
+  primary: 'primary',
+};
+
+const temposToast = {
+  success: 4000,
+  primary: 3000,
+  info: 3000,
+  warning: 4000,
+  danger: 5000,
+};
 
 function exibirToast(mensagem, tipo = 'primary') {
   const toastEl = document.getElementById('liveToast');
   const toastBody = document.getElementById('toastMessage');
 
-  toastBody.textContent = mensagem;
-  toastEl.className = `toast align-items-center text-bg-${tipo} border-0`;
+  if (!toastEl || !toastBody) {
+    return;
+  }
 
-  const toast = new bootstrap.Toast(toastEl);
+  const classeToast = tiposToast[tipo] || 'primary';
+  const tempoToast = temposToast[tipo] || 3000;
+
+  toastBody.textContent = mensagem;
+  toastEl.className = `toast align-items-center text-bg-${classeToast} border-0`;
+
+  let toast = bootstrap.Toast.getInstance(toastEl);
+
+  if (toast) {
+    toast.dispose();
+  }
+
+  toast = new bootstrap.Toast(toastEl, {
+    autohide: true,
+    delay: tempoToast,
+  });
+
   toast.show();
 }
 
@@ -107,26 +140,55 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 });
 
-function aplicarConfirmacaoExclusao(
-  selector,
-  urlBuilder,
-  onSuccess = () => location.reload(),
-) {
+function formatarMoeda(valor) {
+  return new Intl.NumberFormat('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+  }).format(Number(valor));
+}
+
+function aplicarConfirmacaoExclusao(selector, urlBuilder, onSuccess = () => location.reload()) {
   document.querySelectorAll(selector).forEach((botao) => {
     botao.addEventListener('click', () => {
       const id = botao.dataset.id;
-      const url =
-        typeof urlBuilder === 'function' ? urlBuilder(id) : urlBuilder;
+      const descricao = botao.dataset.descricao;
+      const valor = botao.dataset.valor;
+      const data = botao.dataset.data;
+
+      const url = typeof urlBuilder === 'function' ? urlBuilder(id) : urlBuilder;
 
       Swal.fire({
-        title: 'Excluir?',
-        text: 'Essa ação não pode ser desfeita!',
+        title: 'Excluir movimentação?',
+        html: `
+          <div class="system-confirmation">
+
+
+            <div class="system-confirmation__content">
+              <span class="system-confirmation__label">
+                Você está prestes a excluir:
+              </span>
+
+              <strong class="system-confirmation__description">
+                ${descricao}
+              </strong>
+
+              <span class="system-confirmation__details">
+                ${data} · ${formatarMoeda(valor)}
+              </span>
+
+              <span class="system-confirmation__warning">
+                Essa ação não pode ser desfeita.
+              </span>
+            </div>
+          </div>
+        `,
         icon: 'warning',
         showCancelButton: true,
-        confirmButtonColor: '#6f42c1',
         cancelButtonColor: '#adb5bd',
+        confirmButtonColor: '#df4a55',
         confirmButtonText: 'Sim, excluir',
         cancelButtonText: 'Cancelar',
+        reverseButtons: true,
       }).then((result) => {
         if (result.isConfirmed) {
           fetch(url, {
@@ -157,7 +219,7 @@ function aplicarConfirmacaoExclusao(
 function aplicarMascaraValor(idInput) {
   var elemento = document.getElementById(idInput);
   if (elemento) {
-    IMask(elemento, {
+    return IMask(elemento, {
       mask: Number,
       scale: 2, // casas decimais
       signed: false, // não permite número negativo
@@ -168,6 +230,18 @@ function aplicarMascaraValor(idInput) {
       mapToRadix: ['.'], // aceita ponto como vírgula
     });
   }
+  return null;
+}
+
+// Lê um valor no formato brasileiro ("1.234,56", "934,05", "10") como número.
+// Os pontos são separador de milhar e a vírgula é o decimal; vazio ou inválido vira 0.
+function lerValorBR(texto) {
+  var limpo = String(texto == null ? '' : texto)
+    .trim()
+    .replace(/\./g, '')
+    .replace(',', '.');
+  var numero = parseFloat(limpo);
+  return isFinite(numero) ? numero : 0;
 }
 
 // (Opcional) Função para aplicar máscara de porcentagem
@@ -204,3 +278,17 @@ function aplicarMascaraNumeroInteiro(idInput) {
   }
 }
 /////////////////////////////////////////////
+
+// ==========================================================
+// LOGOUT: o link "Sair" (data-logout) envia o formulário POST #logoutForm
+// ==========================================================
+document.addEventListener('click', (event) => {
+  const link = event.target.closest('[data-logout]');
+
+  if (!link) {
+    return;
+  }
+
+  event.preventDefault();
+  document.getElementById('logoutForm')?.submit();
+});

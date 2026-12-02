@@ -1,31 +1,30 @@
-console.log('O arquivo transferencias.js foi carregado com sucesso!');
-
 document.addEventListener('DOMContentLoaded', () => {
   const modalTransf = document.getElementById('modalTransferencia');
   if (!modalTransf) return;
 
-  // 1. Lógica para mostrar o Saldo da Conta Dinamicamente
   const contaOrigem = modalTransf.querySelector('#conta_origem');
-  const saldoOrigemContainer = modalTransf.querySelector(
-    '#saldoContaOrigemContainer',
-  );
+  const saldoOrigemContainer = modalTransf.querySelector('#saldoContaOrigemContainer');
   const saldoOrigem = modalTransf.querySelector('#saldoContaOrigem');
 
   const contaDestino = modalTransf.querySelector('#conta_destino');
-  const saldoDestinoContainer = modalTransf.querySelector(
-    '#saldoContaDestinoContainer',
-  );
+  const saldoDestinoContainer = modalTransf.querySelector('#saldoContaDestinoContainer');
   const saldoDestino = modalTransf.querySelector('#saldoContaDestino');
 
   function atualizarSaldo(selectElem, containerElem, labelElem) {
-    if (!selectElem) return;
+    if (!selectElem || !containerElem || !labelElem) return;
+
     const selectedOption = selectElem.options[selectElem.selectedIndex];
 
     if (selectedOption && selectElem.value !== '') {
-      const saldo = selectedOption.getAttribute('data-saldo');
-      labelElem.innerHTML =
+      const saldo = parseFloat(selectedOption.getAttribute('data-saldo')) || 0;
+
+      labelElem.textContent =
         'Saldo: R$ ' +
-        parseFloat(saldo).toLocaleString('pt-BR', { minimumFractionDigits: 2 });
+        saldo.toLocaleString('pt-BR', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        });
+
       containerElem.style.display = 'block';
     } else {
       containerElem.style.display = 'none';
@@ -33,14 +32,19 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   if (contaOrigem) {
-    contaOrigem.addEventListener('change', () =>
-      atualizarSaldo(contaOrigem, saldoOrigemContainer, saldoOrigem),
-    );
+    contaOrigem.addEventListener('change', () => {
+      atualizarSaldo(contaOrigem, saldoOrigemContainer, saldoOrigem);
+    });
   }
+
   if (contaDestino) {
-    contaDestino.addEventListener('change', () =>
-      atualizarSaldo(contaDestino, saldoDestinoContainer, saldoDestino),
-    );
+    contaDestino.addEventListener('change', () => {
+      atualizarSaldo(contaDestino, saldoDestinoContainer, saldoDestino);
+    });
+  }
+
+  if (typeof setHoje === 'function') {
+    setHoje(modalTransf.querySelector('#dataTransferencia'));
   }
 
   // ==========================================
@@ -64,12 +68,8 @@ document.addEventListener('DOMContentLoaded', () => {
         modalTransf.querySelector('#dataTransferencia').value = data;
         modalTransf.querySelector('#descricao').value = observacoes || '';
 
-        modalTransf
-          .querySelector('#conta_origem')
-          .dispatchEvent(new Event('change'));
-        modalTransf
-          .querySelector('#conta_destino')
-          .dispatchEvent(new Event('change'));
+        modalTransf.querySelector('#conta_origem').dispatchEvent(new Event('change'));
+        modalTransf.querySelector('#conta_destino').dispatchEvent(new Event('change'));
 
         const form = modalTransf.querySelector('form');
         form.action = `/transferencias/editar/${id}`;
@@ -82,7 +82,14 @@ document.addEventListener('DOMContentLoaded', () => {
           '<i class="bi bi-pencil-square me-2"></i>Editar Transferência';
         form.querySelector('button[type="submit"]').innerText = 'Atualizar';
       } catch (erro) {
-        alert('Erro interno ao preencher o modal de edição: ' + erro.message);
+        console.error('Erro ao preencher o modal de edição:', erro);
+
+        Swal.fire({
+          icon: 'error',
+          title: 'Erro ao abrir transferência',
+          text: 'Não foi possível preencher os dados da transferência. Tente novamente.',
+          confirmButtonText: 'Entendi',
+        });
       }
     }
   });
@@ -108,13 +115,13 @@ document.addEventListener('DOMContentLoaded', () => {
   // ==========================================
   // 4. TRAVA DE SEGURANÇA EM TEMPO REAL (Com Saldo Virtual)
   // ==========================================
-  const formTransfAntigo = modalTransf.querySelector('form');
+  const formTransferencia = modalTransf.querySelector('form');
 
-  if (formTransfAntigo) {
-    formTransfAntigo.addEventListener('submit', function (e) {
-      const selectOrigem = formTransfAntigo.querySelector('#conta_origem');
-      const selectDestino = formTransfAntigo.querySelector('#conta_destino');
-      const inputValor = formTransfAntigo.querySelector('#valor');
+  if (formTransferencia) {
+    formTransferencia.addEventListener('submit', function (e) {
+      const selectOrigem = formTransferencia.querySelector('#conta_origem');
+      const selectDestino = formTransferencia.querySelector('#conta_destino');
+      const inputValor = formTransferencia.querySelector('#valor');
 
       if (!selectOrigem || !selectDestino || !inputValor) return;
 
@@ -123,29 +130,41 @@ document.addEventListener('DOMContentLoaded', () => {
       const valor = parseFloat(inputValor.value) || 0;
 
       if (origemId === destinoId) {
-        alert('⚠️ A conta de origem e destino devem ser diferentes.');
         e.preventDefault();
+
+        Swal.fire({
+          icon: 'warning',
+          title: 'Contas inválidas',
+          text: 'A conta de origem e a conta de destino devem ser diferentes.',
+          confirmButtonText: 'Entendi',
+        });
+
         return;
       }
 
       if (valor <= 0) {
-        alert('⚠️ O valor da transferência deve ser maior que zero.');
         e.preventDefault();
+
+        Swal.fire({
+          icon: 'warning',
+          title: 'Valor inválido',
+          text: 'O valor da transferência deve ser maior que zero.',
+          confirmButtonText: 'Entendi',
+        });
+
         return;
       }
 
       // Prepara o saldo base lendo o HTML
       const optSelecionada = selectOrigem.options[selectOrigem.selectedIndex];
-      let saldoDisponivel =
-        parseFloat(optSelecionada.getAttribute('data-saldo')) || 0;
+      let saldoDisponivel = parseFloat(optSelecionada.getAttribute('data-saldo')) || 0;
 
-      const modoEdicao = formTransfAntigo.action.includes('editar');
+      const modoEdicao = formTransferencia.action.includes('editar');
 
       // A MÁGICA DO SALDO VIRTUAL ACONTECE AQUI
       if (modoEdicao) {
-        const origemOriginal = formTransfAntigo.dataset.origemOriginal;
-        const valorOriginal =
-          parseFloat(formTransfAntigo.dataset.valorOriginal) || 0;
+        const origemOriginal = formTransferencia.dataset.origemOriginal;
+        const valorOriginal = parseFloat(formTransferencia.dataset.valorOriginal) || 0;
 
         // Se a conta de origem continuar a mesma, nós projetamos o estorno do valor antigo
         if (origemId === origemOriginal) {
@@ -155,15 +174,85 @@ document.addEventListener('DOMContentLoaded', () => {
 
       // Validação final bloqueando a tela se faltar dinheiro
       if (valor > saldoDisponivel) {
-        alert(
-          '⚠️ Saldo insuficiente na conta de origem. O limite disponível (com o estorno) é R$ ' +
+        e.preventDefault();
+
+        Swal.fire({
+          icon: 'warning',
+          title: 'Saldo insuficiente',
+          text:
+            'O saldo disponível na conta de origem é R$ ' +
             saldoDisponivel.toLocaleString('pt-BR', {
               minimumFractionDigits: 2,
-            }),
-        );
-        e.preventDefault(); // Impede o envio e mantém o modal aberto!
+              maximumFractionDigits: 2,
+            }) +
+            '.',
+          confirmButtonText: 'Entendi',
+        });
+
         return;
       }
     });
   }
+});
+
+// --- CONFIRMAÇÃO DE EXCLUSÃO DE TRANSFERÊNCIA ---
+document.addEventListener('click', (event) => {
+  const botao = event.target.closest('.btn-excluir-transf');
+
+  if (!botao) return;
+
+  event.preventDefault();
+
+  const form = botao.closest('form');
+
+  if (!form) return;
+
+  const linha = botao.closest('tr');
+
+  const data = linha?.querySelector('td:nth-child(1)')?.textContent.trim() || '';
+
+  const origem = linha?.querySelector('.conta-origem')?.textContent.trim() || '';
+
+  const destino = linha?.querySelector('.conta-destino')?.textContent.trim() || '';
+
+  const valor = linha?.querySelector('.valor-transferencia')?.textContent.trim() || '';
+
+  Swal.fire({
+    title: 'Excluir transferência?',
+    html: `
+      <div class="system-confirmation">
+        <div class="system-confirmation__content">
+          <span class="system-confirmation__label">
+            Você está prestes a excluir esta transferência:
+          </span>
+
+          <strong class="system-confirmation__description">
+            Conta de origem: ${origem}
+          </strong>
+
+          <strong class="system-confirmation__description">
+            Conta de destino: ${destino}
+          </strong>
+
+          <span class="system-confirmation__details">
+            ${data} · ${valor}
+          </span>
+
+          <span class="system-confirmation__warning">
+            O dinheiro será devolvido à conta de origem.
+          </span>
+        </div>
+      </div>
+    `,
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#df4a55',
+    cancelButtonColor: '#adb5bd',
+    confirmButtonText: 'Sim, excluir',
+    cancelButtonText: 'Cancelar',
+  }).then((result) => {
+    if (result.isConfirmed) {
+      form.submit();
+    }
+  });
 });

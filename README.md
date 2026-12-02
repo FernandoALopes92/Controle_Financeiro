@@ -99,8 +99,10 @@ Controle_Financeiro/
 ├── tools/
 │
 ├── run.py
-├── config.py
-├── requirements.txt
+├── requirements.txt          # dependências de produção
+├── requirements-dev.txt      # + ferramentas de teste
+├── .env.example              # modelo das variáveis de ambiente
+├── CHANGELOG.md
 └── README.md
 ```
 
@@ -131,18 +133,58 @@ Ativar
 ## 3. Instalar dependências
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 ```
+
+> Para rodar só o app (sem testes), `pip install -r requirements.txt` basta.
 
 ## 4. Configurar as variáveis de ambiente
 
-Crie um arquivo `.env` conforme sua configuração local.
+Copie o modelo e preencha os valores:
 
-## 5. Executar
+```bash
+copy .env.example .env      # Windows (no Linux/macOS: cp .env.example .env)
+```
+
+| Variável                | Para que serve                                                         |
+| ----------------------- | ---------------------------------------------------------------------- |
+| `SECRET_KEY`            | Chave das sessões e do CSRF. **Obrigatória** (o app não inicia sem ela). |
+| `DATABASE_URL`          | Conexão com o PostgreSQL.                                              |
+| `FLASK_DEBUG`           | `True` só em desenvolvimento local.                                    |
+| `SESSION_COOKIE_SECURE` | `1` quando publicado com HTTPS; `0` em `http://localhost`.              |
+
+O arquivo `.env` guarda segredos e **nunca deve ir para o Git** (já está no `.gitignore`).
+
+## 5. Criar/atualizar o banco
+
+```bash
+flask --app run db upgrade
+```
+
+## 6. Executar
 
 ```bash
 python run.py
 ```
+
+## 7. Ativar a proteção contra commits perigosos (uma vez por clone)
+
+```bash
+git config core.hooksPath .githooks
+```
+
+A partir daí, todo `git commit` é verificado e **bloqueado** se incluir `.env`, backup de banco
+(`.sql`, `.dump`, `.db`), dados colados no `tools/importar_excel.py` ou senhas reais.
+Detalhes em `tools/README.md`.
+
+## 8. Rodar os testes
+
+```bash
+pytest                                      # todos os testes
+pytest --cov=app --cov-report=term-missing  # com cobertura
+```
+
+Os testes usam um banco em memória: **não tocam no seu banco real** e não precisam de `.env`.
 
 ---
 
@@ -155,9 +197,11 @@ Este projeto possui documentação complementar:
 | Arquivo                 | Descrição                     |
 | ----------------------- | ----------------------------- |
 | `docs/VISION.md`        | Objetivos do sistema          |
-| `docs/Roadmap.md`       | Evolução planejada            |
+| `docs/ROADMAP.md`       | Evolução planejada            |
 | `docs/DESIGN_SYSTEM.md` | Documentação do Design System |
-| `docs/estilo.md`        | Guia visual                   |
+| `docs/STYLE_GUIDE.md`   | Guia de estilo                |
+| `CHANGELOG.md`          | Histórico de mudanças         |
+| `tools/README.md`       | Scripts de manutenção         |
 
 ---
 
@@ -186,13 +230,12 @@ Até o momento foram concluídas:
 
 # 🔒 Princípios do Projeto
 
-Durante o redesign:
+Princípios que guiam as mudanças:
 
-- Nenhuma regra de negócio é alterada.
-- Nenhuma rota Flask é modificada.
-- Nenhuma Model é alterada.
-- Nenhuma Migration é modificada.
-- O banco de dados permanece compatível.
+- Regras de negócio ficam em `app/services/` e são cobertas por testes.
+- Toda consulta é filtrada pela família do usuário logado.
+- Mudanças no banco só por migrations.
+- O banco de dados permanece compatível entre versões.
 
 ---
 
@@ -214,11 +257,11 @@ main
 
 # 📌 Próximos Passos
 
-- Finalizar redesign das telas restantes
-- Revisão completa (QA)
-- Melhorias de acessibilidade
-- Otimizações de CSS
-- Revisão de responsividade
+Veja o `docs/ROADMAP.md` para a lista completa. Em destaque:
+
+- Fatura fechada/paga: lançar a compra na próxima fatura automaticamente
+- Limpeza do CSS e revisão de responsividade
+- Mais testes de rota
 
 ---
 
